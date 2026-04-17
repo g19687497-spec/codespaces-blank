@@ -1,0 +1,104 @@
+version: "3.8"
+
+# OpenMetadata 1.5.0 — pinned, do NOT change to 'latest'
+# Run:    docker compose up -d
+# Verify: curl http://localhost:8585/api/v1/system/version
+# Login:  http://localhost:8585  |  admin@open-metadata.org  |  admin
+
+volumes:
+  ingestion-volume-dag-airflow:
+  ingestion-volume-tmp:
+  ingestion-volume-plugins:
+  ingestion-volume-dags:
+  es-data:
+  db-data:
+
+networks:
+  app_net:
+    ipam:
+      driver: default
+      config:
+        - subnet: "172.16.240.0/24"
+
+services:
+  mysql:
+    image: openmetadata/db:1.5.0
+    container_name: openmetadata_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+    networks:
+      app_net:
+        ipv4_address: 172.16.240.10
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.10.2
+    container_name: openmetadata_elasticsearch
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms1024m -Xmx1024m
+      - xpack.security.enabled=false
+    networks:
+      app_net:
+        ipv4_address: 172.16.240.11
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+
+  openmetadata-server:
+    image: openmetadata/server:1.5.0
+    container_name: openmetadata_server
+    environment:
+      MYSQL_USER_NAME: openmetadata_user
+      MYSQL_USER_PASSWORD: openmetadata_password
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_DRIVER_CLASS: com.mysql.cj.jdbc.Driver
+      DB_SCHEME: mysql
+      DB_USE_SSL: "false"
+      ELASTICSEARCH_HOST: elasticsearch
+      ELASTICSEARCH_HTTP_SCHEME: http
+      ELASTICSEARCH_PORT: 9200
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8585
+    networks:
+      app_net:
+        ipv4_address: 172.16.240.13
+    ports:
+      - "8585:8585"
+      - "8586:8586"
+    depends_on:
+      - mysql
+      - elasticsearch
+
+  openmetadata-ingestion:
+    image: openmetadata/ingestion:1.5.0
+    container_name: openmetadata_ingestion
+    environment:
+      AIRFLOW_DB: airflow_db
+      DB_HOST: mysql
+      DB_PORT: 3306
+      AIRFLOW_DB_SCHEME: mysql+pymysql
+      DB_USER: airflow_user
+      DB_PASSWORD: airflow_pass
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    networks:
+      app_net:
+        ipv4_address: 172.16.240.12
+    ports:
+      - "8080:8080"
+    volumes:
+      - ingestion-volume-dag-airflow:/airflow/dags
+      - ingestion-volume-tmp:/tmp
+      - ingestion-volume-plugins:/airflow/plugins
+      - ingestion-volume-dags:/airflow/dag_generated_configs
+    depends_on:
+      - mysql
+      - openmetadata-server
