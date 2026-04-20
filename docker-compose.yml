@@ -111,6 +111,7 @@ services:
       ELASTICSEARCH_HOST: opensearch
       ELASTICSEARCH_PORT: "9200"
       ELASTICSEARCH_SCHEME: http
+      SEARCH_TYPE: opensearch
       ELASTICSEARCH_SOCKET_TIMEOUT_SECS: "60"
       ELASTICSEARCH_CONNECTION_TIMEOUT_SECS: "5"
       # Auth (JWT + basic — default admin@open-metadata.org / admin)

@@ -19,6 +19,10 @@ async def get_pool() -> asyncpg.Pool:
     return _pool
 
 
+async def get_db() -> asyncpg.Pool:
+    return await get_pool()
+
+
 async def close_pool() -> None:
     global _pool
     if _pool is not None:
